@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eaf3e4">
+<meta name="description" content="从开学第一天走错的那段路开始，和林一禾一起走过四年。一个属于两个人的校园互动绘本。">
+<title>明天也顺路 · Same Way Tomorrow</title>
+<link rel="icon" href="mark.png">
+<link rel="preload" as="image" href="StreamingAssets/art/cover.jpg">
+<link rel="stylesheet" href="entrance.css">
+</head>
+<body>
+<main>
+<canvas id="unity-canvas" width="1600" height="900" tabindex="0" aria-label="明天也顺路。点击或空格阅读，按 Esc 打开菜单，按 H 隐藏对话框，按 F 切换全屏。"></canvas>
+<div id="loading" role="status">
+<div class="load-copy">
+<img src="lettering.png" alt="明天也顺路">
+<div id="progress"><span></span></div>
+<p><span id="message">正在展开校园地图</span><span id="percent">0%</span></p>
+<button hidden type="button" id="retry">重新加载</button>
+</div>
+</div>
+<noscript>请使用启用了 JavaScript 和 WebGL 2 的电脑浏览器。</noscript>
+</main>
+<script src="entrance.js"></script>
+</body>
+</html>

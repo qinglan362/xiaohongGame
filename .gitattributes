@@ -1,8 +1,8 @@
 * text=auto eol=lf
-*.asset text
-*.unity text
-*.meta text
-*.prefab text
+*.asset text whitespace=-blank-at-eol
+*.unity text whitespace=-blank-at-eol
+*.meta text whitespace=-blank-at-eol
+*.prefab text whitespace=-blank-at-eol
 *.ttf binary
 *.jpg binary
 *.png binary
