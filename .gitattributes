@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.asset text
+*.unity text
+*.meta text
+*.prefab text
+*.ttf binary
+*.jpg binary
+*.png binary
+*.mp3 binary
+*.wav binary
