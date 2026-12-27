@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
 const run=require('./Browser.cjs');
+const walks=[[0,12,13,20],[0,6,13],[0,9,15],[0,8,15],[0,5,8],[0,3,10],[0,7,11],[0,13,20],[0,6,11],[0,5,9,16],[0,8,16],[0,5,6,12]];
 function parseBook() {
   return fs.readFileSync(path.join(__dirname,'../Assets/Scripts/Script.cs'),'utf8').split('new Chapter("').slice(1).map(c=>{
     const name=c.split('"')[0], lines=[];
@@ -15,6 +16,7 @@ function parseBook() {
   });
 }
 module.exports=parseBook;
+module.exports.walks=walks;
 if(require.main===module)run(async({page,wait,ready,snap,click,move,drag,key,data,qa,originKey,check})=>{
   const book=parseBook();
   check.equal(book.length,12);
@@ -38,7 +40,7 @@ if(require.main===module)run(async({page,wait,ready,snap,click,move,drag,key,dat
   const initial=await data();
   check(initial?.instant && initial.big===large && initial.lowMotion===fast);
   await click(386,472,880);
-  let count=0;
+  let count=0,visits=0;
   const begin=+(process.env.START||0);
   if(begin){
     check(!process.env.GAME_URL,'Debug resume only permitted on local builds');
@@ -60,6 +62,29 @@ if(require.main===module)run(async({page,wait,ready,snap,click,move,drag,key,dat
       check.equal(d.now.line,l);
       check.equal(d.now.chapter,c);
       count++;
+      if(walks[c].includes(l)){
+        visits++;
+        check.equal(d.now.pathDone&(1<<l),0,'Goal must be pending');
+        await milestone(id+'-walk-'+l,350);
+        await wait(260);
+        if(c===8 && l===6){
+          let mask=(await data()).now.picked;
+          while(mask!==15){
+            await key('Space',120,210);
+            const next=await waitFor(dd=>dd.now.picked!==mask,16000);
+            check.equal(next.now.pathDone&(1<<l),0,'Picking up photos must not finish the album');
+            mask=next.now.picked;
+            console.log('Photos',mask.toString(2).padStart(4,'0'));
+            await wait(300);
+          }
+          await milestone(id+'-collected',410);
+        }
+        if(l%2===0)await key('Space',130,150);
+        else await click(1350,826,210);
+        await waitFor(dd=>(dd.now.pathDone&(1<<l))!==0,28000);
+        await wait(395);
+        if(l===0||c===0&&l===13)await milestone(id+'-meet-'+l,450);
+      }
       const pick=options>0?((mode+options-1)%options):0;
       if(flag>=0)flags[flag]=pick;
       const action=async()=>{
@@ -120,7 +145,7 @@ if(require.main===module)run(async({page,wait,ready,snap,click,move,drag,key,dat
   check(result.now.completed);
   check.deepEqual(result.now.flags,flags);
   fs.writeFileSync(path.join(qa,'finish.json'),JSON.stringify(result));
-  console.log('Ending reached.',count,'beats. Decisions',flags.join(''));
+  console.log('Ending reached.',count,'beats,',visits,'walking goals. Decisions',flags.join(''));
   await wait(1150);await snap('final');
   await key('Space',140,650);await snap('album');
   await key('Escape');await page.reload({waitUntil:'domcontentloaded'});await ready();await snap('resume');

@@ -1,4 +1,9 @@
 Shader "SameWay/Harbor" {
+ Properties {
+   _Tone ("Scene light", Color) = (1,1,1,1)
+   _Sea ("Near water", Color) = (.36,.734,.765,1)
+   _Tide ("Far water", Color) = (.789,.922,.867,1)
+ }
  SubShader {
    Tags { "RenderType"="Opaque" "Queue"="Geometry" }
    Pass {
@@ -7,6 +12,7 @@ Shader "SameWay/Harbor" {
      #pragma vertex vert
      #pragma fragment frag
      #include "UnityCG.cginc"
+     fixed4 _Tone, _Sea, _Tide;
      struct MeshData { float4 vertex:POSITION; float4 color:COLOR; };
      struct ScreenData { float4 pos:SV_POSITION; float4 color:COLOR; float3 world:TEXCOORD0; };
      ScreenData vert(MeshData v) {
@@ -25,9 +31,9 @@ Shader "SameWay/Harbor" {
             float wave2=cos(7.1*p.x+sin(4.1*p.y+t)+t*.55);
             float shine=smoothstep(.965,.996,wave)*smoothstep(.78,.98,wave2);
             float h=i.pos.y/_ScreenParams.y;
-            c=lerp(float3(.36,.734,.765),float3(.789,.922,.867),h);
+            c=lerp(_Sea.rgb,_Tide.rgb,h);
             c+=.025*wave+.013*wave2+shine*.28;
-        }
+        } else c*=lerp(_Tone.rgb,float3(1,1,1),smoothstep(.75,.99,c.r)*smoothstep(.65,.95,c.g)*.55);
         return float4(c,1);
      }
      ENDCG

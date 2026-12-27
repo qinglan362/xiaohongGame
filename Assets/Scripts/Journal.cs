@@ -7,8 +7,15 @@ namespace SameWay {
         public int chapter, line;
         public int[] flags=new int[Script.Keys];
         public bool completed, letter;
+        public int pathDone, room, picked;
+        public float px,pz,gx,gz;
         public string date;
-        public Bookmark Clone() => new Bookmark {chapter=chapter,line=line,completed=completed,letter=letter,flags=(int[])flags.Clone(),date=date};
+        public Bookmark Clone() {
+            var copy=(Bookmark)MemberwiseClone();
+            copy.flags=(int[])flags.Clone();
+            return copy;
+        }
+        public void NewWalk() {room=0;pathDone=0;picked=0;}
         public bool Valid() {
             if(chapter<0 || chapter>=Script.Book.Length || line<0 || line>=Script.Book[chapter].Lines.Count || flags==null || flags.Length!=Script.Keys) return false;
             if(completed && chapter!=Script.Book.Length-1) return false;
@@ -19,7 +26,7 @@ namespace SameWay {
     }
     [Serializable] public class Diary {
         public bool started, mute, instant, lowMotion, big;
-        public int opened, collected;
+        public int opened, collected, found;
         public float music=.65f, sound=.62f, speed=.58f;
         public Bookmark now=new Bookmark();
         public Bookmark[] slots={new Bookmark(),new Bookmark(),new Bookmark()};
@@ -46,6 +53,9 @@ namespace SameWay {
     }
     public static class Storage {
         const string Key="qinglan.sameway.v1";
+#if SAMEWAY_PROOF
+        static string scratch="";
+#endif
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void CampusReady();
         [DllImport("__Internal")] static extern int CampusSave(string key,string value);
@@ -67,7 +77,9 @@ namespace SameWay {
         public static bool Write(Diary d) {
             try {
                 string json=JsonUtility.ToJson(d);
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if SAMEWAY_PROOF
+                scratch=json; return true;
+#elif UNITY_WEBGL && !UNITY_EDITOR
                 return CampusSave(Key,json)!=0;
 #else
                 PlayerPrefs.SetString(Key,json);
@@ -77,7 +89,9 @@ namespace SameWay {
         }
         public static Diary Load() {
             try {
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if SAMEWAY_PROOF
+                string saved=scratch;
+#elif UNITY_WEBGL && !UNITY_EDITOR
                 string saved=CampusRead(Key);
 #else
                 string saved=PlayerPrefs.GetString(Key,"");

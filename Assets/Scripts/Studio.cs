@@ -24,7 +24,7 @@ namespace SameWay {
             one=NewSource(false);
             weather=NewSource(true); weather.clip=Resources.Load<AudioClip>("Audio/rain"); weather.volume=0;
             tape=NewSource(false);
-            foreach(string n in new[]{"page","shutter","tap","wood"})fx.Add(n,Resources.Load<AudioClip>("Audio/"+n));
+            foreach(string n in new[]{"page","shutter","tap","wood","walk"})fx.Add(n,Resources.Load<AudioClip>("Audio/"+n));
             Request("cover"); Request("gate");
         }
         AudioSource NewSource(bool loop) {

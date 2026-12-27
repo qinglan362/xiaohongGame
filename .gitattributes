@@ -8,3 +8,4 @@
 *.png binary
 *.mp3 binary
 *.wav binary
+*.cmd text eol=crlf

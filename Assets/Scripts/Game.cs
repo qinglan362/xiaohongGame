@@ -5,19 +5,24 @@ namespace SameWay {
     [RequireComponent(typeof(Camera))]
     public sealed partial class Game : MonoBehaviour {
         enum ScreenMode { Cover, Story, Letter, End, Sandbox }
-        enum Panel { None, Options, Album, Detail, Saves, History, Confirm, Credits }
+        enum Panel { None, Options, Album, Detail, Saves, History, Confirm, Credits, Trips }
         ScreenMode screen;
         Panel panel, parent;
         Diary data;
         Studio studio;
         Campus town;
-        Bookmark bookmark => data.now;
+        Stroll walk;
+        Bookmark excursion;
+        bool visiting=>excursion!=null;
+        Bookmark bookmark => excursion??data.now;
         int chapter => bookmark.chapter;
         Chapter part => Script.Book[chapter];
         Beat beat => part.Lines[bookmark.line];
         bool isStory => screen==ScreenMode.Story;
-        bool reading => isStory && beat.Kind==Turn.Line;
-        bool hand => isStory && beat.Kind!=Turn.Line && beat.Kind!=Turn.Choose;
+        bool exploring=>isStory&&walk.Walking;
+        bool onFoot=>isStory&&walk.Active;
+        bool reading => isStory && !exploring && beat.Kind==Turn.Line;
+        bool hand => isStory && !exploring && beat.Kind!=Turn.Line && beat.Kind!=Turn.Choose;
         bool miniature => screen==ScreenMode.Sandbox || (hand&&(beat.Kind==Turn.Build||beat.Kind==Turn.Map));
         bool enableEffects => panel==Panel.None && !noUI;
         bool ready,noUI,auto,saved=true,dirty;
@@ -40,15 +45,19 @@ namespace SameWay {
             studio=gameObject.AddComponent<Studio>();
             studio.Init(data);
             town=new Campus(GetComponent<Camera>());
+            walk=new Stroll(GetComponent<Camera>());
             GoCover();
+#if SAMEWAY_PROOF
+            BeginProof();
+#endif
         }
-        void OnDestroy() {if(town!=null)town.Dispose();}
+        void OnDestroy() {if(town!=null)town.Dispose();if(walk!=null)walk.Dispose();}
         void OnApplicationPause(bool paused) {if(paused && data!=null)Save();}
         void OnApplicationFocus(bool active) {
-            if(!active){auto=false;dragging=false;if(data!=null && dirty)Save();}
+            if(!active){auto=false;dragging=false;if(data!=null && (dirty||onFoot))Save();}
         }
         void OnApplicationQuit() {if(data!=null)Save();}
-        void Save() {dirty=false;saved=Storage.Write(data);}
+        void Save() {if(walk!=null&&onFoot)walk.Position(bookmark);dirty=false;saved=Storage.Write(data);}
         void Lock(float duration=.15f) {freeze=Now+duration;used=true;enableInput=false;dragging=false;key=0;}
         void Say(string s) {toast=s;toastTo=Now+2.5f;}
         void Sound(string what="tap",float vol=.9f) => studio.Play(what,vol);
@@ -57,10 +66,13 @@ namespace SameWay {
             studio.Request(name);
         }
         void GoCover() {
+            excursion=null;
             noUI=auto=false;screen=ScreenMode.Cover;panel=Panel.None;
+            walk.Hide();aside=null;
             town.Hide(); Paint("cover"); studio.Cue(0,false,false);entered=Now; Lock(.22f);
         }
         void StartBook(int which=0) {
+            excursion=null;
             var before=which>0 && data.Has(which-1)?data.backs[which-1]:null;
             data.now=before!=null?before.Clone():new Bookmark();
             data.started=true;
@@ -68,6 +80,8 @@ namespace SameWay {
             Jump(which,0);
         }
         void Continue(Bookmark slot) {
+            excursion=null;
+            walk.Hide();aside=null;
             data.now=slot.Clone();data.started=true;
             if(bookmark.completed) {Finish();return;}
             if(bookmark.letter) {
@@ -75,20 +89,21 @@ namespace SameWay {
                 Paint(beat.Art);studio.Cue(part.Music,beat.Art=="rain",false);
                 ShowLetter();return;
             }
-            Jump(chapter,bookmark.line);
+            Jump(chapter,bookmark.line,true);
         }
-        void Jump(int index,int line) {
+        void Jump(int index,int line,bool restoring=false) {
             panel=Panel.None;noUI=false;auto=false;
+            if(!restoring)bookmark.NewWalk();
             bookmark.chapter=index;
             bookmark.line=line;
             bookmark.letter=false;
             data.opened=Mathf.Max(data.opened,index);
             entered=Now;screen=ScreenMode.Story;
-            Prepare();
+            Prepare(true);
             studio.Request(part.Art);
             Sound("page");Lock(.26f);
         }
-        void Prepare() {
+        void Prepare(bool reset=false) {
             Paint(beat.Art);
             caption=data.Read(beat.Text);
             lineAt=Now;showWhole=false;
@@ -101,9 +116,19 @@ namespace SameWay {
             bool recorder=beat.Kind==Turn.Radio;
             studio.Cue(part.Music,beat.Art=="rain",recorder);
             BeginActivity();
-            if(beat.Kind==Turn.Map)town.Show(Campus.View.Map,data.town);
-            else if(beat.Kind==Turn.Build)town.Show(Campus.View.House,data.town);
-            else town.Hide();
+            bool seek=Stroll.Task(chapter,bookmark.line,bookmark.flags)!=null&&(bookmark.pathDone&(1<<bookmark.line))==0;
+            if(seek)auto=false;
+            bool threeD=seek||((beat.Kind==Turn.Line||beat.Kind==Turn.Choose)&&!Stroll.CloseUp(chapter,bookmark.line));
+            aside=null;wasMoving=false;
+            town.Hide();
+            if(threeD){
+                walk.Begin(bookmark,seek,reset||!walk.Active);
+                if(seek)walkSince=Now;
+            }else{
+                walk.Hide();
+                if(beat.Kind==Turn.Map)town.Show(Campus.View.Map,data.town);
+                else if(beat.Kind==Turn.Build)town.Show(Campus.View.House,data.town);
+            }
             Save();
         }
         void Advance() {
@@ -121,6 +146,7 @@ namespace SameWay {
             }
         }
         void ShowLetter() {
+            walk.Hide();
             screen=ScreenMode.Letter;bookmark.letter=true;
             if(chapter+1<Script.Book.Length)studio.Request(Script.Book[chapter+1].Art);
             studio.Request(part.Art);
@@ -131,6 +157,7 @@ namespace SameWay {
             else Finish();
         }
         void Finish() {
+            walk.Hide();
             bookmark.letter=false;
             screen=ScreenMode.End;panel=Panel.None;noUI=auto=false;
             bookmark.completed=true;town.Hide();Paint("after");studio.Cue(2,false,false);entered=Now;Save();Lock(.4f);
@@ -140,10 +167,12 @@ namespace SameWay {
             auto=false;bookmark.line--;Prepare();showWhole=true;Lock(.10f);
         }
         void Open(Panel next) {
+            if(onFoot) {walk.StopMoving();Save();}
             if(panel==Panel.None)uncover=Now;
             if(next==Panel.History)historyEnd=bookmark.line;
             panel=next;auto=false;noUI=false;photoView=false;Lock(.10f);
             if(next==Panel.Album)for(int i=0;i<=data.opened;i++)studio.Request("t/"+Script.Book[i].Art);
+            if(next==Panel.Trips)foreach(var name in TripArt)studio.Request("t/"+name);
             Sound();
         }
         void ClosePanel() {
@@ -164,6 +193,9 @@ namespace SameWay {
         void ToggleMute() {data.mute=!data.mute; Save();if(!data.mute)Sound();Say(data.mute?"已静音":"声音已开启");}
         void Update() {
             Dimensions();
+#if SAMEWAY_PROOF
+            if(proofActive) {ProofTick();return;}
+#endif
             mouse=V((Input.mousePosition.x-x0)/scale,(Screen.height-Input.mousePosition.y-y0)/scale);
             down=Input.GetMouseButtonDown(0); held=Input.GetMouseButton(0);
             if(down)pressAt=mouse;
@@ -180,6 +212,7 @@ namespace SameWay {
             if(Input.GetKeyDown(KeyCode.F))Storage.Fullscreen();
 #endif
             if(miniature)town.Tick(Time.unscaledDeltaTime,panel!=Panel.None,data.lowMotion);
+            if(onFoot && TravelTick())return;
             if(blocked || !ready)return;
             if(Input.GetKeyDown(KeyCode.M))ToggleMute();
             bool escape=Input.GetKeyDown(KeyCode.Escape) || (Input.GetMouseButtonDown(1)&&screen!=ScreenMode.Sandbox);
@@ -196,23 +229,35 @@ namespace SameWay {
                 if(escape||pressed||click||Input.GetKeyDown(KeyCode.H)) {noUI=false;Lock(.10f);}
                 return;
             }
+            if(aside!=null&&exploring) {
+                if(escape||pressed||click||Input.GetKeyDown(KeyCode.E)){aside=null;Lock(.14f);}
+                return;
+            }
             if(escape) {
-                if(screen==ScreenMode.Sandbox) {Save();GoCover();}
+                if(visiting) {LeaveTrip();}
+                else if(screen==ScreenMode.Sandbox) {Save();GoCover();}
                 else Open(Panel.Options);
                 return;
             }
             if(screen==ScreenMode.Cover && pressed) {if(data.started)Continue(bookmark);else StartBook();return;}
             if(screen==ScreenMode.Letter && pressed) {NextPage();return;}
             if(screen==ScreenMode.End && pressed){Open(Panel.Album);return;}
+            if(visiting) {
+                if(Input.GetKeyDown(KeyCode.Tab)||Input.GetKeyDown(KeyCode.B)){LeaveTrip();return;}
+                WalkControls();return;
+            }
             if(screen!=ScreenMode.Sandbox && Input.GetKeyDown(KeyCode.B)){Open(Panel.Album);return;}
             if(!isStory)return;
             if(Input.GetKeyDown(KeyCode.L)||Input.mouseScrollDelta.y>0){Open(Panel.History);return;}
-            if(Input.GetKeyDown(KeyCode.S)){Open(Panel.Saves);return;}
-            if(reading && Input.GetKeyDown(KeyCode.A))ToggleAuto();
+            if(Input.GetKeyDown(KeyCode.Tab)&&!hand){ToggleWalk();return;}
+            if(reading && onFoot && (Input.GetKeyDown(KeyCode.A)||Input.GetKeyDown(KeyCode.S)||Input.GetKeyDown(KeyCode.D)||Input.GetKeyDown(KeyCode.W))){ToggleWalk();return;}
+            if(Input.GetKeyDown(KeyCode.K)||(!onFoot&&Input.GetKeyDown(KeyCode.S))){Open(Panel.Saves);return;}
+            if(exploring){WalkControls();return;}
+            if(reading && (Input.GetKeyDown(KeyCode.T)||!onFoot&&Input.GetKeyDown(KeyCode.A)))ToggleAuto();
             if(reading && Input.GetKeyDown(KeyCode.H)){auto=false;noUI=true;Lock();return;}
             if(!hand&&(Input.GetKeyDown(KeyCode.LeftArrow)||Input.GetKeyDown(KeyCode.Backspace))) {BackLine();return;}
-            if(reading && (artTime>=0 || studio.Failed(art))) {
-                if(pressed||Input.GetKeyDown(KeyCode.RightArrow)||Input.mouseScrollDelta.y<0) {auto=false;Advance();return;}
+            if(reading && (onFoot || artTime>=0 || studio.Failed(art))) {
+                if(pressed||Input.GetKeyDown(KeyCode.E)||Input.GetKeyDown(KeyCode.RightArrow)||Input.mouseScrollDelta.y<0) {auto=false;Advance();return;}
                 if(auto&&Now>=autoAt&&textDone)MoveOn();
             }
             if(hand)TickActivity();
@@ -221,7 +266,11 @@ namespace SameWay {
             if(Event.current.type!=EventType.Repaint || Time.frameCount==frame)return;
             frame=Time.frameCount;
             used=false;opacity=1;tooltip="";enableInput=ready&&!blocked&&panel==Panel.None&&!noUI;
-            if(!miniature) {
+            if(onFoot) {
+                if(noUI)return;
+                Atmosphere(beat.Art);
+                Landmark();
+            } else if(!miniature) {
                 Shape(viewport,C(0xe8f1dd));
                 var texture=studio.Get(art);
                 float alpha=data.lowMotion?1:Ease((Now-artTime)/.48f);
@@ -256,6 +305,7 @@ namespace SameWay {
                     case Panel.Saves: Slots();break;
                     case Panel.Confirm: Confirm();break;
                     case Panel.Credits: Credits();break;
+                    case Panel.Trips: Trips();break;
                 }
             }
             if(Now<toastTo || !saved) {

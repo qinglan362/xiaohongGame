@@ -35,3 +35,4 @@ for when,gain in drops:
         j=(i+int(when*rate))%len(env)
         env[j]+=gain*math.exp(-i*65/rate)
 make('rain',12,.34,lambda t,n,o,s:((o-s)*.78+.47*s+n*.07)+(o*.6+n*.2)*env[int(t*rate)])
+make('walk',.22,.54,lambda t,n,o,s:1.25*s*pulse(t,.035,.022)+(.31*o+.29*s)*pulse(t,.1,.032)+.21*math.sin(t*663)*pulse(t,.038,.018))

@@ -27,24 +27,34 @@ namespace SameWay {
             float rise=data.lowMotion?0:1-Ease((Now-entered)/.56f);
             opacity=1-rise;
             Mark("title",R(46,147+rise*26,681,245),Color.white);
-            float shift=data.started?-21:0;
+            float shift=data.started?-31:0;
             if(CoverButton(472+shift+rise*38,!data.started?"开始故事":bookmark.completed?"查看结语":"继续故事",Glyph.Play,true)) {
                 if(data.started)Continue(bookmark);else StartBook();return;
             }
-            if(CoverButton(569+shift+rise*46,"回忆手册",Glyph.Book)){Open(Panel.Album);return;}
-            if(CoverButton(654+shift+rise*56,"河畔小筑",Glyph.House)){StartSandbox();return;}
+            if(CoverButton(569+shift+rise*46,"校园漫步",Glyph.Map)){Open(Panel.Trips);return;}
+            if(CoverButton(654+shift+rise*56,"回忆手册",Glyph.Book)){Open(Panel.Album);return;}
+            if(CoverButton(739+shift+rise*62,"河畔小筑",Glyph.House)){StartSandbox();return;}
             if(data.started) {
-                Rect r=At(386,722,349,53);
+                Rect r=At(386,789,349,53);
                 Shape(r,C(0xfffbee,.9f),26);
-                if(TextButton(R(235,727-25,128,40),Glyph.Undo,"重新开始")) {Ask(0,0,"重新从南门出发？手动书签和已收集的手记会保留。");return;}
-                Shape(R(385,711,1.5f,23),C(0x8ea49a,.6f));
-                if(TextButton(R(410,702,132,40),Glyph.Bookmark,"读取书签")){Open(Panel.Saves);return;}
-                Mid(386,780,490,36,bookmark.completed?"十二章  ·  已读完":part.Time+"     "+part.Name,21,ink);
+                if(TextButton(R(235,769,128,40),Glyph.Undo,"重新开始")) {Ask(0,0,"重新从南门出发？手动书签和已收集的手记会保留。");return;}
+                Shape(R(385,778,1.5f,23),C(0x8ea49a,.6f));
+                if(TextButton(R(410,769,132,40),Glyph.Bookmark,"读取书签")){Open(Panel.Saves);return;}
+                Mid(386,841,490,36,bookmark.completed?"十二章  ·  已读完":part.Time+"     "+part.Name,21,ink);
             }
             opacity=1;
             Utilities();
         }
         void TopBar() {
+            if(visiting) {
+                Card(R(44,34,258,59),Fade(snow,.94f),29,.11f);
+                Mark("flower",R(57,44,39,39),Color.white,-8);
+                Mid(190,64,199,52,"校园漫步",28,ink,true);
+                if(Round(1394,62,Glyph.Map,"换个地方  Tab")){LeaveTrip();return;}
+                if(Round(1464,62,Glyph.Home,"回到封面")){GoCover();return;}
+                if(Round(1534,62,Glyph.Settings,"设置"))Open(Panel.Options);
+                return;
+            }
             Rect t=R(44,34,339,59);
             Card(t,Fade(snow,.94f),29,.12f);
             Mark("flower",R(57,44,39,39),Color.white,-8);
@@ -52,12 +62,16 @@ namespace SameWay {
             Shape(R(222,50,1.5f,27),C(0xc7c9ae));
             Mid(299,63,145,42,part.Time.Replace("毕业后第三年  ·  春","毕业第三年"),22,ink);
             if(Round(1394,62,Glyph.Book,"回忆手册  B"))Open(Panel.Album);
-            if(Round(1464,62,Glyph.Bookmark,"存读书签  S"))Open(Panel.Saves);
+            if(Round(1464,62,Glyph.Bookmark,"存读书签  K"))Open(Panel.Saves);
             if(Round(1534,62,Glyph.Menu,"菜单与设置  Esc"))Open(Panel.Options);
         }
         void StoryScreen() {
+            if(exploring&&aside!=null){SideStory();return;}
             TopBar();
+            if(!isStory)return;
+            if(exploring){WalkHUD();return;}
             if(hand){ActivityScreen();return;}
+            if(Round(1324,62,Glyph.Map,"在这里走走  Tab")){ToggleWalk();return;}
             if(beat.Kind==Turn.Choose){ChoiceScreen();return;}
             if(!reading)return;
             float lift=data.lowMotion?0:24*(1-Ease((Now-entered)/.55f));
@@ -91,7 +105,7 @@ namespace SameWay {
             if(TextButton(R(355,by,115,41),Glyph.History,"回看")){Open(Panel.History);return;}
             if(TextButton(R(465,by,139,41),auto?Glyph.Pause:Glyph.Play,auto?"暂停":"自动",auto)){ToggleAuto();return;}
             if(TextButton(R(584,by,132,41),Glyph.Hide,"看画")){noUI=true;Lock();return;}
-            if(chapter==0 && bookmark.line<3 && !auto)Label(R(818,by,484,40),"点击画面或按空格继续",21,faint,TextAnchor.MiddleRight);
+            if(chapter==0 && bookmark.line<3 && !auto)Label(R(818,by,484,40),"点击或空格继续    Tab 自由走动",21,faint,TextAnchor.MiddleRight);
             else if(auto)Label(R(907,by,380,40),"自动阅读中",21,teal,TextAnchor.MiddleRight);
             else if(bookmark.line==part.Lines.Count-1)Label(R(890,by,408,40),"翻到手记背面",21,teal,TextAnchor.MiddleRight);
             if(textDone)Mark("plane",At(1345+3*Pulse(),by+19,43,38),Color.white,-5+Pulse(3)*3);

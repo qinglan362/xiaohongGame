@@ -29,7 +29,7 @@ public static class PlayerBuilder {
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Main,true) };
         PlayerSettings.companyName = "Qinglan";
         PlayerSettings.productName = "明天也顺路";
-        PlayerSettings.bundleVersion = "1.0.0";
+        PlayerSettings.bundleVersion = "1.1.0";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone,"studio.qinglan.sameway");
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.WebGL,"studio.qinglan.sameway");
         PlayerSettings.defaultScreenWidth = 1440;
@@ -62,11 +62,13 @@ public static class PlayerBuilder {
     public static void Web() => Run(BuildTarget.WebGL,"Builds/Web");
     [MenuItem("顺路/构建 Windows 版")]
     public static void Windows() => Run(BuildTarget.StandaloneWindows64,"Builds/Windows/SameWayTomorrow.exe");
-    static void Run(BuildTarget target,string output) {
+    public static void Proof() => Run(BuildTarget.StandaloneWindows64,"Builds/Proof/SameWayProof.exe",true);
+    static void Run(BuildTarget target,string output,bool proof=false) {
         Setup();
         SameWay.Script.Verify();
         var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
-            scenes = new[]{Main}, locationPathName=output, target=target, options=BuildOptions.None
+            scenes = new[]{Main}, locationPathName=output, target=target, options=BuildOptions.None,
+            extraScriptingDefines=proof ? new[]{"SAMEWAY_PROOF"} : Array.Empty<string>()
         });
         if(report.summary.result!=BuildResult.Succeeded)
             throw new Exception("Build failed: "+report.summary.result+" "+report.summary.totalErrors);

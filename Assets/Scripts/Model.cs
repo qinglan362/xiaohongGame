@@ -65,6 +65,27 @@ namespace SameWay {
         public void Disc(float x,float y,float z,float w,float d,int rgb,int sides=14) {
             for(int i=0;i<sides;i++)Tri(P(x,y,z),Ring(x,y,z,2*PI*i/sides,w,d),Ring(x,y,z,2*PI*(i+1)/sides,w,d),Hue(rgb));
         }
+        public void Shade(float x,float y,float z,float w,float d,float strength=.34f,int rgb=0x463b3b) {
+            var shade=Hue(rgb);shade.a=strength;
+            var clear=shade;clear.a=0;
+            int n=20;
+            for(int j=0;j<n;j++) {
+                int i=vertices.Count;
+                Add(P(x,y,z),shade);
+                Add(Ring(x,y,z,2*PI*j/n,w,d),clear);
+                Add(Ring(x,y,z,2*PI*(j+1)/n,w,d),clear);
+                triangles.Add(i);triangles.Add(i+1);triangles.Add(i+2);
+            }
+        }
+        public void Skirt(float x,float y,float z,float bottom,float top,float h,float depth,int rgb,int sides=18) {
+            for(int i=0;i<sides;i++) {
+                float a=2*PI*i/sides,b=2*PI*(i+1)/sides;
+                var p=Ring(x,y,z,a,bottom,bottom*depth);var q=Ring(x,y,z,b,bottom,bottom*depth);
+                var r=Ring(x,y+h,z,b,top,top*depth);var s=Ring(x,y+h,z,a,top,top*depth);
+                Quad(p,q,r,s,Tint(Hue(rgb),.935f-.12f*Cos(a+.19f)-.05f*Sin(a)));
+                Tri(r,s,P(x,y+h,z),Hue(rgb));Tri(q,p,P(x,y,z),Tint(Hue(rgb),.85f));
+            }
+        }
         public GameObject Make(string name,Transform parent,Material material) {
             var obj=new GameObject(name);
             obj.transform.SetParent(parent,false);

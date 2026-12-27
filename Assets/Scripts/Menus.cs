@@ -28,13 +28,13 @@ namespace SameWay {
             Switch(827,471,"大号对白",ref data.big);
             Switch(460,536,"减少动效",ref data.lowMotion);
             Switch(827,536,"静音",ref data.mute);
-            Mid(800,601,790,38,"空格  继续     A  自动     L  回看     H  看画     S  书签     F  全屏",21,faint);
+            Mid(800,601,790,38,"WASD 走动   E 互动   Tab 漫步   空格 继续   L 回看   F 全屏",21,faint);
             if(Button(At(559,668,200,56),"制作信息",false,Glyph.Info,23)){Open(Panel.Credits);return;}
             if(Button(At(800,668,215,56),playing?"回到封面":"切换全屏",false,playing?Glyph.Home:Glyph.Full,23)){
                 Save();if(playing)GoCover();else Storage.Fullscreen();return;
             }
 #if UNITY_WEBGL && !UNITY_EDITOR
-            if(Button(At(1040,668,204,56),"回忆手册",false,Glyph.Book,23)){Open(Panel.Album);return;}
+            if(Button(At(1040,668,204,56),visiting?"换个地方":"回忆手册",false,Glyph.Book,23)){if(visiting)LeaveTrip();else Open(Panel.Album);return;}
 #else
             if(Button(At(1040,668,204,56),"退出游戏",false,Glyph.Close,23)){Ask(4,0,"保存进度并退出游戏？");return;}
 #endif

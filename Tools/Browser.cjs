@@ -4,7 +4,7 @@ const {chromium}=require('../Local/node_modules/playwright-core');
 const originKey='qinglan.sameway.v1';
 const qa=path.resolve(__dirname,'../Local/QA',process.env.QA||'run');
 const check=require('node:assert/strict');
-async function run(fn){
+async function run(fn,preparePage){
   fs.mkdirSync(qa,{recursive:true});
   const {server,url}=process.env.GAME_URL?{url:process.env.GAME_URL}:await require('./Serve.cjs')();
   let browser;
@@ -74,6 +74,7 @@ async function run(fn){
         audit.peaks.push(Math.round(1000*max));
       },150);
     });
+    if(preparePage)await preparePage(page);
     const start=Date.now();
     await page.goto(url,{waitUntil:'domcontentloaded',timeout:120000});
     try{
@@ -95,7 +96,7 @@ module.exports=run;
 if(require.main===module)run(async({page,snap,click,data,key,check})=>{
   await snap('cover');
   await click(386,472,1300);await snap('gate');
-  await key('Space');await snap('gate2');
+  await key('Space',110,2900);await snap('gate2');
   const d=await data();console.log('Progress',d?.now);check(d?.started);
   await key('Escape');await snap('options');
   await page.setViewportSize({width:1500,height:660});await snap('wide',550);

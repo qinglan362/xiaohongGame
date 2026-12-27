@@ -1,4 +1,7 @@
 'use strict';
+if(location.protocol==='file:' && !window.sameWayOffline) {
+  location.replace('Offline.html');
+} else {
 const screenCanvas = document.querySelector('#unity-canvas');
 const veil = document.querySelector('#loading');
 const description = document.querySelector('#message');
@@ -54,3 +57,4 @@ loader.onload = () => {
   }).catch(fail);
 };
 document.head.appendChild(loader);
+}
